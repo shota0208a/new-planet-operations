@@ -19,7 +19,14 @@ button,.tab{font:inherit;cursor:pointer}.tab{border:1px solid #d6dce5;background
 .grouphead{width:100%;border:0;background:white;padding:16px;text-align:left;display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#172033}
 .groupbody{display:none;padding:0 15px 15px}.group.open .groupbody{display:block}
 .row{padding:12px 0;border-top:1px solid #edf0f4;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px}
-.row input[type=checkbox]{width:19px;height:19px;accent-color:#2563eb;flex:none;margin:1px 0}.checklabel{flex:1;min-width:0}.stock-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;padding-left:29px}.qty-label{display:flex;align-items:center;gap:6px;font-size:13px;color:#475569;white-space:nowrap}.qty-input{width:100%;min-width:0;padding:8px!important;text-align:center}
+.row select.task-status{width:118px;flex:none;font-weight:700;padding:8px 6px;border-radius:9px}.checklabel{flex:1;min-width:0}.status-done{color:#15803d!important;border-color:#86efac!important;background:#f0fdf4!important}.status-pending{color:#b91c1c!important;border-color:#fca5a5!important;background:#fef2f2!important}.status-na{color:#64748b!important;border-color:#cbd5e1!important;background:#f8fafc!important}.stock-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;padding-left:29px}.qty-label{display:flex;flex-direction:column;align-items:stretch;gap:5px;font-size:12px;color:#475569;font-weight:700}.qty-input{width:100%;min-width:0;padding:10px 6px!important;text-align:center;font-size:16px!important}
+.progress-panel{background:#fff;border:1px solid #e0e5ec;border-radius:14px;padding:14px;margin:12px 0}
+.progress-row{border-top:1px solid #edf0f4;padding:12px 0;display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center}
+.progress-row .reason,.progress-row .next{grid-column:1/-1}
+.progress-row label{font-size:13px;color:#475569}
+.progress-row input,.progress-row select{width:100%;font:inherit;border:1px solid #cbd5e1;border-radius:9px;padding:9px;background:#fff}
+.progress-row .hidden{display:none!important}
+
 .smallinput,input[type=number],input[type=time],textarea,select{font:inherit;border:1px solid #cbd5e1;border-radius:9px;padding:10px;background:white;max-width:100%}
 textarea{width:100%;min-height:76px;resize:vertical}
 .note{padding:14px;background:#fff;border:1px solid #e0e5ec;border-radius:14px;margin:14px 0}
@@ -47,8 +54,16 @@ button.secondary{background:white;border:1px solid #cbd5e1;border-radius:10px;pa
 </div>
 
 <section id="open" class="panel active">
-<div class="summary"><strong>OPEN作業チェック</strong><span class="status" id="open-progress">0 / 0 完了</span></div>
+<div class="summary"><strong>OPEN作業チェック</strong><span class="status" id="open-progress">完了 0｜未完了 0｜対象外 0</span></div>
 <div id="open-groups"></div>
+<div class="progress-panel">
+ <strong>OPEN作業｜時間ごとの進捗記録</strong>
+ <p class="muted">時間ごとに各部門の進捗を記録できます。完了・未完了・対象外から選択してください。</p>
+ <label class="field">報告時間<input id="open-check-time" type="time" value="20:00"></label>
+ <div id="open-progress-rows"></div>
+ <div class="actions"><button class="secondary" id="save-open-progress">この時間の進捗を記録</button></div>
+ <div id="open-progress-history"></div>
+</div>
 <div class="note"><label for="open-note">OPEN作業｜備考</label><textarea id="open-note" placeholder="申し送り・気づいたことなど"></textarea></div>
 <div class="actions"><button class="primary" id="share-open">OPEN作業をLINEで共有</button></div>
 </section>
@@ -87,7 +102,7 @@ button.secondary{background:white;border:1px solid #cbd5e1;border-radius:10px;pa
 </section>
 
 <section id="close" class="panel">
-<div class="summary"><strong>締め作業チェック</strong><span class="status" id="close-progress">0 / 0 完了</span></div>
+<div class="summary"><strong>締め作業チェック</strong><span class="status" id="close-progress">完了 0｜未完了 0｜対象外 0</span></div>
 <div id="close-groups"></div>
 <div class="hours">
 <h3>最終来客数の集計</h3>
@@ -115,30 +130,31 @@ const openData = [
 ["⑦ 備品の補充・在庫管理",["ペーパータオル","ゴム手袋","紙おしぼり","ストロー","ショットカップ","ガムテープ","ゴミ袋","ボールペン","メモ帳","修正テープ","アルコール","洗剤","ハイター","手洗い用ソープ","レジロール","カードロール"]],
 ["⑧ 伝票・領収書管理",["伝票","A領収書","B領収書","55伝票"]]
 ];
-const closeData = ["BAR締め","アイス洗浄","ビール洗浄","床清掃","ストック補充","備品整理","おしぼり片付け","フロアゴミ箱","テーブル整頓","瓶片付け","発注","最終来客数の集計（男性・女性別）"].map((x,i)=>[`${String(i+1).padStart(2,"0")}｜${x}`, i===11?["男性来客数の集計","女性来客数の集計","合計人数の確認"]:["詳細チェック項目は今後追加"]]);
+const closeData = ["BAR締め","アイス洗浄","ビール洗浄","床清掃","ストック補充","備品整理","おしぼり片付け","フロアゴミ箱","テーブル整頓","瓶片付け","発注","最終来客数の集計（男性・女性別）"];
+function statusSelect(key){
+ const sel=document.createElement("select");sel.className="task-status";sel.dataset.statusKey=key;
+ sel.innerHTML='<option value="未確認">未確認</option><option value="完了">✅ 完了</option><option value="未完了">❌ 未完了</option><option value="対象外">➖ 対象外</option>';
+ sel.addEventListener("change",()=>{paintStatus(sel);updateProgress();persistState();});paintStatus(sel);return sel;
+}
+function paintStatus(sel){sel.classList.remove("status-done","status-pending","status-na");if(sel.value==="完了")sel.classList.add("status-done");if(sel.value==="未完了")sel.classList.add("status-pending");if(sel.value==="対象外")sel.classList.add("status-na");}
 function renderGroups(target,data,prefix){
- const el=document.getElementById(target); el.innerHTML="";
+ const el=document.getElementById(target);el.innerHTML="";
  data.forEach((g,i)=>{
   const box=document.createElement("div");box.className="group";
   const head=document.createElement("button");head.className="grouphead";head.type="button";head.innerHTML=`<span>${g[0]}</span><span>＋</span>`;
   const body=document.createElement("div");body.className="groupbody";
   g[1].forEach((item,j)=>{
    const row=document.createElement("div");row.className="row";
-   const cb=document.createElement("input");cb.type="checkbox";cb.dataset.key=`${prefix}-${i}-${j}`;
-   cb.addEventListener("change",()=>{updateProgress();persistState();});
    const span=document.createElement("span");span.className="checklabel";span.textContent=item;
-   row.append(cb,span);
-   if(prefix==="o" && i===6){
+   const st=statusSelect(`${prefix}-${i}-${j}`);
+   row.append(span,st);
+   if(prefix==="o" && (i===6 || i===7)){
     const stock=document.createElement("div");stock.className="stock-fields";
-    const qtyLabel=document.createElement("label");qtyLabel.className="qty-label";qtyLabel.append(document.createTextNode("数量"));
-    const qty=document.createElement("input");qty.type="number";qty.min="0";qty.step="1";qty.value="0";
-    qty.id=`qty-${i}-${j}`;qty.className="qty-input";qty.setAttribute("aria-label",`${item}の数量`);
-    qty.addEventListener("input",persistState);qtyLabel.append(qty);
-    const caseLabel=document.createElement("label");caseLabel.className="qty-label";caseLabel.append(document.createTextNode("ケース"));
-    const cases=document.createElement("input");cases.type="number";cases.min="0";cases.step="1";cases.value="0";
-    cases.id=`case-${i}-${j}`;cases.className="qty-input case-input";cases.setAttribute("aria-label",`${item}のケース数`);
-    cases.addEventListener("input",persistState);caseLabel.append(cases);
-    stock.append(qtyLabel,caseLabel);row.append(stock);
+    const qtyLabel=document.createElement("label");qtyLabel.className="qty-label";qtyLabel.append(document.createTextNode("個数"));
+    const qty=document.createElement("input");qty.type="number";qty.min="0";qty.step="1";qty.value="0";qty.id=`qty-${i}-${j}`;qty.className="qty-input";qty.setAttribute("aria-label",`${item}の個数`);
+    qty.addEventListener("input",persistState);qtyLabel.append(qty);stock.append(qtyLabel);
+    if(i===6){const caseLabel=document.createElement("label");caseLabel.className="qty-label";caseLabel.append(document.createTextNode("ケース数"));const cases=document.createElement("input");cases.type="number";cases.min="0";cases.step="1";cases.value="0";cases.id=`case-${i}-${j}`;cases.className="qty-input case-input";cases.setAttribute("aria-label",`${item}のケース数`);cases.addEventListener("input",persistState);caseLabel.append(cases);stock.append(caseLabel);}
+    row.append(stock);
    }
    body.append(row);
   });
@@ -146,14 +162,18 @@ function renderGroups(target,data,prefix){
   box.append(head,body);el.append(box);
  });
 }
-renderGroups("open-groups",openData,"o");renderGroups("close-groups",closeData,"c");
+function renderCloseItems(){
+ const el=document.getElementById("close-groups");el.innerHTML="";
+ closeData.forEach((item,i)=>{const box=document.createElement("div");box.className="group";const row=document.createElement("div");row.className="row";row.style.padding="16px";const label=document.createElement("span");label.className="checklabel";label.style.fontWeight="700";label.textContent=`${String(i+1).padStart(2,"0")}｜${item}`;row.append(label,statusSelect(`c-${i}`));box.append(row);el.append(box);});
+}
+renderGroups("open-groups",openData,"o");renderCloseItems();
 const staff=["BAR","フロア","エントランス","外販","フライヤー"];
 document.getElementById("staff-fields").innerHTML=staff.map((s,i)=>`<label class="field">${s}（名）<input type="number" min="0" value="0" id="staff-${i}"></label>`).join("");
 function updateProgress(){
- for(const [section,prefix] of [["open","o"],["close","c"]]){
-  const boxes=[...document.querySelectorAll(`#${section}-groups input[type=checkbox]`)];
-  const done=boxes.filter(x=>x.checked).length;
-  document.getElementById(`${section}-progress`).textContent=`${done} / ${boxes.length} 完了`;
+ for(const [section] of [["open"],["close"]]){
+  const boxes=[...document.querySelectorAll(`#${section}-groups select.task-status`)];
+  const count={"完了":0,"未完了":0,"対象外":0};boxes.forEach(x=>{if(count[x.value]!==undefined)count[x.value]++;});
+  document.getElementById(`${section}-progress`).textContent=`完了 ${count["完了"]}｜未完了 ${count["未完了"]}｜対象外 ${count["対象外"]}`;
  }
 }
 function num(id){return Math.max(0,Number(document.getElementById(id).value)||0)}
@@ -190,21 +210,15 @@ function renderHistory(){
  });
 }
 document.getElementById("share-hour").addEventListener("click",()=>share(recordText(getHourRecord())));
-function checkedSummary(section,title){
- const groups=[...document.querySelectorAll(`#${section}-groups .group`)];
- return groups.map(g=>{
-  let name=g.querySelector(".grouphead span").textContent;
-  let items=[...g.querySelectorAll(".row")].map(r=>{
-   const cb=r.querySelector('input[type="checkbox"]');
-   const label=r.querySelector(".checklabel").textContent;
-   const qty=r.querySelector(".qty-input");
-   const mark=cb.checked?"☑️":"⬜";
-   const cases=r.querySelector(".case-input");
-   const caseInput=r.querySelector(`input[id^="case-"]`);
-   return `${mark} ${label}${qty?`（数量：${num(qty.id)}／ケース：${num(caseInput.id)}ケース）`:""}`;
-  }).join("\n");
-  return `【${name}】\n${items}`;
- }).join("\n\n");
+function checkedSummary(section){
+ const rows=[...document.querySelectorAll(`#${section}-groups .row`)];
+ return rows.map(r=>{
+  const label=r.querySelector(".checklabel");const st=r.querySelector("select.task-status");
+  const qty=r.querySelector(".qty-input");const cases=r.querySelector(".case-input");
+  let out=`${st.value==="完了"?"✅ 完了":st.value==="未完了"?"❌ 未完了":st.value==="対象外"?"➖ 対象外":"未確認"}｜${label.textContent}`;
+  if(qty||cases){out+=`\n　個数：${qty?num(qty.id):0} 個`;if(cases)out+=`\n　ケース数：${num(cases.id)} ケース`;}
+  return out;
+ }).join("\n");
 }
 async function share(text){
  try{
@@ -219,9 +233,36 @@ document.getElementById("share-close").addEventListener("click",()=>{
  `\n\n【最終来客数】\n男性 ${num("final-men")}名／女性 ${num("final-women")}名／合計 ${num("final-men")+num("final-women")}名\n備考：`+document.getElementById("close-note").value;
  share(text);
 });
+const openProgressHistory=[];
+function renderOpenProgressRows(){
+ const el=document.getElementById("open-progress-rows");el.innerHTML="";
+ openData.forEach((g,i)=>{
+  const row=document.createElement("div");row.className="progress-row";
+  const title=document.createElement("strong");title.textContent=g[0];
+  const status=document.createElement("select");status.id=`open-status-${i}`;
+  status.innerHTML='<option value="未確認">未確認</option><option value="完了">✅ 完了</option><option value="未完了">❌ 未完了</option><option value="対象外">➖ 対象外</option>'; 
+  const reason=document.createElement("label");reason.className="reason";reason.textContent="未完了の理由";
+  const reasonInput=document.createElement("input");reasonInput.id=`open-reason-${i}`;reasonInput.placeholder="未完了の理由";
+  const next=document.createElement("label");next.className="next";next.textContent="その後の行動";
+  const nextInput=document.createElement("input");nextInput.id=`open-next-${i}`;nextInput.placeholder="次に行うこと";
+  function toggle(){const show=status.value==="未完了";[reason,reasonInput,next,nextInput].forEach(x=>x.classList.toggle("hidden",!show));persistState();}
+  status.addEventListener("change",toggle);reasonInput.addEventListener("input",persistState);nextInput.addEventListener("input",persistState);
+  reason.append(reasonInput);next.append(nextInput);row.append(title,status,reason,next);el.append(row);toggle();
+ });
+}
+function progressText(r){return `【OPEN作業 進捗報告｜${r.time}】\n`+r.items.map(x=>`${x.name}：${x.status}${x.status==="未完了"?`\n　理由：${x.reason}\n　その後の行動：${x.next}`:""}`).join("\n");}
+function renderOpenProgressHistory(){
+ const el=document.getElementById("open-progress-history");el.innerHTML="";
+ openProgressHistory.forEach(r=>{const card=document.createElement("div");card.className="hours";const p=document.createElement("p");p.textContent=`${r.time} の進捗記録`;const b=document.createElement("button");b.className="secondary";b.textContent="この進捗をLINEで共有";b.addEventListener("click",()=>share(progressText(r)));card.append(p,b);el.append(card);});
+}
+document.getElementById("save-open-progress").addEventListener("click",()=>{
+ const items=openData.map((g,i)=>({name:g[0],status:document.getElementById(`open-status-${i}`).value,reason:document.getElementById(`open-reason-${i}`).value.trim(),next:document.getElementById(`open-next-${i}`).value.trim()}));
+ if(items.some(x=>x.status==="未完了"&&(!x.reason||!x.next))){alert("未完了の項目は理由とその後の行動を両方入力してください。");return;}
+ openProgressHistory.push({time:document.getElementById("open-check-time").value||"--:--",items});renderOpenProgressHistory();persistState();alert("進捗を記録しました。");
+});
 document.getElementById("share-open").addEventListener("click",()=>{
- const text="【NEW PLANET OPEN作業報告】\n\n"+checkedSummary("open")+
- "\n\n備考："+(document.getElementById("open-note").value.trim()||"なし");
+ const progress=openData.map((g,i)=>{const status=document.getElementById(`open-status-${i}`).value;const reason=document.getElementById(`open-reason-${i}`).value.trim();const next=document.getElementById(`open-next-${i}`).value.trim();return `${g[0]}：${status}${status==="未完了"?`\n　理由：${reason||"未入力"}\n　その後の行動：${next||"未入力"}`:""}`;}).join("\n");
+ const text="【NEW PLANET OPEN作業報告】\n\n"+checkedSummary("open")+`\n\n【時間別進捗｜${document.getElementById("open-check-time").value}】\n${progress}`+"\n\n備考："+(document.getElementById("open-note").value.trim()||"なし");
  share(text);
 });
 
@@ -231,22 +272,22 @@ document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{
 }));
 document.getElementById("reset").addEventListener("click",()=>{
  if(!confirm("入力内容をリセットしますか？"))return;
- document.querySelectorAll('input[type=checkbox]').forEach(x=>x.checked=false);
+ document.querySelectorAll("select").forEach(x=>{if(x.classList.contains("task-status"))paintStatus(x);x.value="未確認";});
  document.querySelectorAll('input[type=number]').forEach(x=>x.value=0);
  document.querySelectorAll('textarea').forEach(x=>x.value="");
- history=[];renderHistory();updateProgress();updateTotals();localStorage.removeItem(STORAGE_KEY);
+ history=[];openProgressHistory.length=0;renderHistory();renderOpenProgressHistory();updateProgress();updateTotals();localStorage.removeItem(STORAGE_KEY);
 });
 // 入力内容・チェック状態・時間別履歴をこの端末のブラウザに保存
-const STORAGE_KEY="new-planet-operations-v4";
+const STORAGE_KEY="new-planet-operations-v6";
 function persistState(){
  const fields={};
- document.querySelectorAll("input[id],textarea[id]").forEach(el=>{
+ document.querySelectorAll("input[id],textarea[id],select[id]").forEach(el=>{
   if(el.type==="checkbox") return;
   fields[el.id]=el.value;
  });
  const checks={};
- document.querySelectorAll('input[type="checkbox"][data-key]').forEach(el=>checks[el.dataset.key]=el.checked);
- try{localStorage.setItem(STORAGE_KEY,JSON.stringify({fields,checks,history}));}catch(e){}
+ document.querySelectorAll("select.task-status").forEach(el=>checks[el.dataset.statusKey]=el.value);
+ try{localStorage.setItem(STORAGE_KEY,JSON.stringify({fields,checks,history,openProgressHistory}));}catch(e){}
 }
 function restoreState(){
  try{
@@ -256,16 +297,18 @@ function restoreState(){
    const el=document.getElementById(id);if(el)el.value=value;
   });
   Object.entries(saved.checks||{}).forEach(([key,value])=>{
-   const el=document.querySelector(`input[data-key="${key}"]`);if(el)el.checked=!!value;
+   const el=document.querySelector(`select[data-status-key="${key}"]`);if(el){el.value=value;paintStatus(el);}
   });
   history=Array.isArray(saved.history)?saved.history:[];
-  renderHistory();updateProgress();updateTotals();
+  if(Array.isArray(saved.openProgressHistory))openProgressHistory.push(...saved.openProgressHistory);
+  renderOpenProgressHistory();renderHistory();updateProgress();updateTotals();
  }catch(e){}
 }
 document.querySelectorAll("input,textarea").forEach(el=>{
  el.addEventListener("input",persistState);
  el.addEventListener("change",persistState);
 });
+renderOpenProgressRows();
 restoreState();
 updateProgress();
 </script>
