@@ -18,8 +18,8 @@ button,.tab{font:inherit;cursor:pointer}.tab{border:1px solid #d6dce5;background
 .muted{color:#64748b;font-size:13px}.group{background:white;border:1px solid #e0e5ec;border-radius:14px;margin:10px 0;overflow:hidden}
 .grouphead{width:100%;border:0;background:white;padding:16px;text-align:left;display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#172033}
 .groupbody{display:none;padding:0 15px 15px}.group.open .groupbody{display:block}
-.row{padding:10px 0;border-top:1px solid #edf0f4;display:flex;gap:10px;align-items:flex-start;font-size:14px}
-.row input[type=checkbox]{width:19px;height:19px;accent-color:#2563eb;flex:none;margin:1px 0}
+.row{padding:12px 0;border-top:1px solid #edf0f4;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px}
+.row input[type=checkbox]{width:19px;height:19px;accent-color:#2563eb;flex:none;margin:1px 0}.checklabel{flex:1;min-width:0}.stock-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;padding-left:29px}.qty-label{display:flex;align-items:center;gap:6px;font-size:13px;color:#475569;white-space:nowrap}.qty-input{width:100%;min-width:0;padding:8px!important;text-align:center}
 .smallinput,input[type=number],input[type=time],textarea,select{font:inherit;border:1px solid #cbd5e1;border-radius:9px;padding:10px;background:white;max-width:100%}
 textarea{width:100%;min-height:76px;resize:vertical}
 .note{padding:14px;background:#fff;border:1px solid #e0e5ec;border-radius:14px;margin:14px 0}
@@ -50,6 +50,7 @@ button.secondary{background:white;border:1px solid #cbd5e1;border-radius:10px;pa
 <div class="summary"><strong>OPEN作業チェック</strong><span class="status" id="open-progress">0 / 0 完了</span></div>
 <div id="open-groups"></div>
 <div class="note"><label for="open-note">OPEN作業｜備考</label><textarea id="open-note" placeholder="申し送り・気づいたことなど"></textarea></div>
+<div class="actions"><button class="primary" id="share-open">OPEN作業をLINEで共有</button></div>
 </section>
 
 <section id="during" class="panel">
@@ -97,12 +98,10 @@ button.secondary{background:white;border:1px solid #cbd5e1;border-radius:10px;pa
 <div class="status" id="final-total">合計：0名</div>
 </div>
 <div class="note"><label for="close-note">締め作業｜備考</label><textarea id="close-note" placeholder="未完了事項・申し送り・特記事項など"></textarea></div>
+<div class="actions"><button class="primary" id="share-close">締め作業をLINEで共有</button></div>
 </section>
 
-<div class="actions">
-<button class="primary" id="share-all">現在の内容をLINEで共有</button>
-<button class="secondary" id="reset">入力内容をリセット</button>
-</div>
+<div class="actions"><button class="secondary" id="reset">入力内容をリセット</button></div>
 <p class="muted">※各時間の記録は、記録後にその時間の項目・備考を個別にLINEグループへ共有できます。アプリ自体のリアルタイム共有機能はありません。</p>
 </main>
 <script>
@@ -124,11 +123,24 @@ function renderGroups(target,data,prefix){
   const head=document.createElement("button");head.className="grouphead";head.type="button";head.innerHTML=`<span>${g[0]}</span><span>＋</span>`;
   const body=document.createElement("div");body.className="groupbody";
   g[1].forEach((item,j)=>{
-   const row=document.createElement("label");row.className="row";
+   const row=document.createElement("div");row.className="row";
    const cb=document.createElement("input");cb.type="checkbox";cb.dataset.key=`${prefix}-${i}-${j}`;
-   cb.addEventListener("change",updateProgress);
-   const span=document.createElement("span");span.textContent=item;
-   row.append(cb,span);body.append(row);
+   cb.addEventListener("change",()=>{updateProgress();persistState();});
+   const span=document.createElement("span");span.className="checklabel";span.textContent=item;
+   row.append(cb,span);
+   if(prefix==="o" && i===6){
+    const stock=document.createElement("div");stock.className="stock-fields";
+    const qtyLabel=document.createElement("label");qtyLabel.className="qty-label";qtyLabel.append(document.createTextNode("数量"));
+    const qty=document.createElement("input");qty.type="number";qty.min="0";qty.step="1";qty.value="0";
+    qty.id=`qty-${i}-${j}`;qty.className="qty-input";qty.setAttribute("aria-label",`${item}の数量`);
+    qty.addEventListener("input",persistState);qtyLabel.append(qty);
+    const caseLabel=document.createElement("label");caseLabel.className="qty-label";caseLabel.append(document.createTextNode("ケース"));
+    const cases=document.createElement("input");cases.type="number";cases.min="0";cases.step="1";cases.value="0";
+    cases.id=`case-${i}-${j}`;cases.className="qty-input case-input";cases.setAttribute("aria-label",`${item}のケース数`);
+    cases.addEventListener("input",persistState);caseLabel.append(cases);
+    stock.append(qtyLabel,caseLabel);row.append(stock);
+   }
+   body.append(row);
   });
   head.addEventListener("click",()=>{box.classList.toggle("open");head.lastElementChild.textContent=box.classList.contains("open")?"−":"＋"});
   box.append(head,body);el.append(box);
@@ -162,7 +174,7 @@ function getHourRecord(){
 }
 function recordText(r){return `【営業中 ${r.time} の記録】\n${r.positions}\n${r.break}\n店内：${r.guests}\nVIP：${r.vip}件\n備考：${r.note||"なし"}`}
 document.getElementById("save-hour").addEventListener("click",()=>{
- let r=getHourRecord();history.push(r);renderHistory();document.getElementById("hour-note").value="";
+ let r=getHourRecord();history.push(r);renderHistory();document.getElementById("hour-note").value="";persistState();
 });
 function renderHistory(){
  const el=document.getElementById("hour-history");el.innerHTML="";
@@ -180,16 +192,39 @@ function renderHistory(){
 document.getElementById("share-hour").addEventListener("click",()=>share(recordText(getHourRecord())));
 function checkedSummary(section,title){
  const groups=[...document.querySelectorAll(`#${section}-groups .group`)];
- return groups.map(g=>{let name=g.querySelector(".grouphead span").textContent;let items=[...g.querySelectorAll(".row")].map(r=>`${r.querySelector("input").checked?"☑":"□"} ${r.querySelector("span").textContent}`).join("\n");return `【${name}】\n${items}`}).join("\n\n");
+ return groups.map(g=>{
+  let name=g.querySelector(".grouphead span").textContent;
+  let items=[...g.querySelectorAll(".row")].map(r=>{
+   const cb=r.querySelector('input[type="checkbox"]');
+   const label=r.querySelector(".checklabel").textContent;
+   const qty=r.querySelector(".qty-input");
+   const mark=cb.checked?"☑️":"⬜";
+   const cases=r.querySelector(".case-input");
+   const caseInput=r.querySelector(`input[id^="case-"]`);
+   return `${mark} ${label}${qty?`（数量：${num(qty.id)}／ケース：${num(caseInput.id)}ケース）`:""}`;
+  }).join("\n");
+  return `【${name}】\n${items}`;
+ }).join("\n\n");
 }
-function share(text){const url="https://line.me/R/msg/text/?"+encodeURIComponent(text);window.open(url,"_blank")}
-document.getElementById("share-all").addEventListener("click",()=>{
- let text="【NEW PLANET 業務報告】\n\n【OPEN作業】\n"+checkedSummary("open")+"\n備考："+document.getElementById("open-note").value+
- "\n\n【営業中】\n"+history.map(recordText).join("\n\n")+"\n備考："+document.getElementById("during-note").value+
- "\n\n【締め作業】\n"+checkedSummary("close")+
+async function share(text){
+ try{
+  if(navigator.share && (!navigator.canShare || navigator.canShare({text}))){await navigator.share({text});return;}
+  if(navigator.clipboard && window.isSecureContext){await navigator.clipboard.writeText(text);alert("共有内容をコピーしました。LINEグループに貼り付けてください。");return;}
+  const area=document.createElement("textarea");area.value=text;area.style.position="fixed";area.style.opacity="0";document.body.append(area);area.focus();area.select();
+  const copied=document.execCommand("copy");area.remove();alert(copied?"共有内容をコピーしました。LINEグループに貼り付けてください。":"共有できませんでした。もう一度お試しください。");
+ }catch(e){if(e.name!=="AbortError")alert("共有を開けませんでした。もう一度お試しください。");}
+}
+document.getElementById("share-close").addEventListener("click",()=>{
+ const text="【NEW PLANET 締め作業報告】\n\n"+checkedSummary("close")+
  `\n\n【最終来客数】\n男性 ${num("final-men")}名／女性 ${num("final-women")}名／合計 ${num("final-men")+num("final-women")}名\n備考：`+document.getElementById("close-note").value;
  share(text);
 });
+document.getElementById("share-open").addEventListener("click",()=>{
+ const text="【NEW PLANET OPEN作業報告】\n\n"+checkedSummary("open")+
+ "\n\n備考："+(document.getElementById("open-note").value.trim()||"なし");
+ share(text);
+});
+
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{
  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));
  document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id===b.dataset.tab));
@@ -199,8 +234,39 @@ document.getElementById("reset").addEventListener("click",()=>{
  document.querySelectorAll('input[type=checkbox]').forEach(x=>x.checked=false);
  document.querySelectorAll('input[type=number]').forEach(x=>x.value=0);
  document.querySelectorAll('textarea').forEach(x=>x.value="");
- history=[];renderHistory();updateProgress();updateTotals();
+ history=[];renderHistory();updateProgress();updateTotals();localStorage.removeItem(STORAGE_KEY);
 });
+// 入力内容・チェック状態・時間別履歴をこの端末のブラウザに保存
+const STORAGE_KEY="new-planet-operations-v4";
+function persistState(){
+ const fields={};
+ document.querySelectorAll("input[id],textarea[id]").forEach(el=>{
+  if(el.type==="checkbox") return;
+  fields[el.id]=el.value;
+ });
+ const checks={};
+ document.querySelectorAll('input[type="checkbox"][data-key]').forEach(el=>checks[el.dataset.key]=el.checked);
+ try{localStorage.setItem(STORAGE_KEY,JSON.stringify({fields,checks,history}));}catch(e){}
+}
+function restoreState(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");
+  if(!saved)return;
+  Object.entries(saved.fields||{}).forEach(([id,value])=>{
+   const el=document.getElementById(id);if(el)el.value=value;
+  });
+  Object.entries(saved.checks||{}).forEach(([key,value])=>{
+   const el=document.querySelector(`input[data-key="${key}"]`);if(el)el.checked=!!value;
+  });
+  history=Array.isArray(saved.history)?saved.history:[];
+  renderHistory();updateProgress();updateTotals();
+ }catch(e){}
+}
+document.querySelectorAll("input,textarea").forEach(el=>{
+ el.addEventListener("input",persistState);
+ el.addEventListener("change",persistState);
+});
+restoreState();
 updateProgress();
 </script>
 </body>
