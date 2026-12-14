@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>NEW PLANET 業務管理</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;background:#f3f5f8}
+*{box-sizing:border-box}body{margin:0}header{background:#101827;color:white;padding:22px 18px}
+header .sub{color:#aeb9cb;font-size:12px;letter-spacing:.12em}h1{font-size:22px;margin:5px 0 0}
+main{max-width:760px;margin:auto;padding:16px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+button,.tab{font:inherit;cursor:pointer}.tab{border:1px solid #d6dce5;background:white;border-radius:12px;padding:13px 5px;font-weight:700;color:#334155}
+.tab.active{background:#17263e;color:white;border-color:#17263e}
+.panel{display:none}.panel.active{display:block}
+.summary{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 12px}
+.muted{color:#64748b;font-size:13px}.group{background:white;border:1px solid #e0e5ec;border-radius:14px;margin:10px 0;overflow:hidden}
+.grouphead{width:100%;border:0;background:white;padding:16px;text-align:left;display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#172033}
+.groupbody{display:none;padding:0 15px 15px}.group.open .groupbody{display:block}
+.row{padding:10px 0;border-top:1px solid #edf0f4;display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.row input[type=checkbox]{width:19px;height:19px;accent-color:#2563eb;flex:none;margin:1px 0}
+.smallinput,input[type=number],input[type=time],textarea,select{font:inherit;border:1px solid #cbd5e1;border-radius:9px;padding:10px;background:white;max-width:100%}
+textarea{width:100%;min-height:76px;resize:vertical}
+.note{padding:14px;background:#fff;border:1px solid #e0e5ec;border-radius:14px;margin:14px 0}
+.note label{display:block;font-weight:700;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:#475569}
+.field input{width:100%}
+.hours{border:1px solid #e0e5ec;background:white;border-radius:14px;padding:14px;margin:12px 0}
+.hours h3{margin:0 0 12px;font-size:16px}
+button.primary{background:#2563eb;color:white;border:0;border-radius:10px;padding:12px 15px;font-weight:700}
+button.secondary{background:white;border:1px solid #cbd5e1;border-radius:10px;padding:11px 13px;color:#334155}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.status{font-size:12px;color:#64748b}
+.hidden{display:none!important}
+@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.tab{font-size:13px}.grouphead{padding:14px}}
+</style>
+</head>
+<body>
+<header><div class="sub">NEW PLANET / STAFF OPERATIONS</div><h1>業務管理</h1></header>
+<main>
+<div class="tabs" role="tablist">
+<button class="tab active" data-tab="open">OPEN作業</button>
+<button class="tab" data-tab="during">営業中</button>
+<button class="tab" data-tab="close">締め作業</button>
+</div>
+
+<section id="open" class="panel active">
+<div class="summary"><strong>OPEN作業チェック</strong><span class="status" id="open-progress">0 / 0 完了</span></div>
+<div id="open-groups"></div>
+<div class="note"><label for="open-note">OPEN作業｜備考</label><textarea id="open-note" placeholder="申し送り・気づいたことなど"></textarea></div>
+</section>
+
+<section id="during" class="panel">
+<div class="summary"><strong>営業中｜時間ごとの記録</strong><span class="muted">1時間ごとに入力</span></div>
+<div class="grid">
+<label class="field">記録時間<input id="hour-time" type="time" value="23:00"></label>
+<label class="field">VIP件数<input id="vip" type="number" min="0" value="0"></label>
+</div>
+<div class="hours">
+<h3>スタッフ配置</h3>
+<div class="grid" id="staff-fields"></div>
+</div>
+<div class="hours">
+<h3>休憩スタッフ</h3>
+<div class="grid">
+<label class="field">休憩スタッフ（名）<input id="break-count" type="number" min="0" value="0"></label>
+<label class="field">休憩開始<input id="break-start" type="time" value="01:00"></label>
+<label class="field">休憩終了<input id="break-end" type="time" value="02:00"></label>
+</div>
+</div>
+<div class="hours">
+<h3>店内のお客様数</h3>
+<p class="muted">店内のお客様のみ。30名以上は概算で入力し「約」を付けます。</p>
+<div class="grid">
+<label class="field">男性<input id="men" type="number" min="0" value="0"></label>
+<label class="field">女性<input id="women" type="number" min="0" value="0"></label>
+</div>
+<div class="status" id="guest-total">店内合計：0名</div>
+</div>
+<div class="note"><label for="hour-note">この時間の備考</label><textarea id="hour-note" placeholder="この時間帯の状況・申し送り・特記事項など"></textarea></div>
+<div class="actions"><button class="primary" id="save-hour">この時間を記録</button><button class="secondary" id="share-hour">入力中の記録をLINEで共有</button></div>
+<div id="hour-history"></div>
+<div class="note"><label for="during-note">営業中｜備考</label><textarea id="during-note" placeholder="営業状況・申し送り・特記事項など"></textarea></div>
+</section>
+
+<section id="close" class="panel">
+<div class="summary"><strong>締め作業チェック</strong><span class="status" id="close-progress">0 / 0 完了</span></div>
+<div id="close-groups"></div>
+<div class="hours">
+<h3>最終来客数の集計</h3>
+<div class="grid">
+<label class="field">男性<input id="final-men" type="number" min="0" value="0"></label>
+<label class="field">女性<input id="final-women" type="number" min="0" value="0"></label>
+</div>
+<div class="status" id="final-total">合計：0名</div>
+</div>
+<div class="note"><label for="close-note">締め作業｜備考</label><textarea id="close-note" placeholder="未完了事項・申し送り・特記事項など"></textarea></div>
+</section>
+
+<div class="actions">
+<button class="primary" id="share-all">現在の内容をLINEで共有</button>
+<button class="secondary" id="reset">入力内容をリセット</button>
+</div>
+<p class="muted">※各時間の記録は、記録後にその時間の項目・備考を個別にLINEグループへ共有できます。アプリ自体のリアルタイム共有機能はありません。</p>
+</main>
+<script>
+const openData = [
+["① 納品物の配置・整理",["お酒・シャンパン・お茶を定位置に配置","余分な在庫をBAR裏に片付け","周辺の整理整頓"]],
+["② エントランス準備",["両替用現金の準備","リストバンドの準備","ドリンクチケットの準備","必要備品の設置"]],
+["③ BAR準備",["BARマットの設置","コップの準備","お酒・リキュールの準備","氷の準備","生ビールの提供準備","青い瓶回収箱を2個用意"]],
+["④ フロア・VIP席準備",["テーブルの汚れ確認・清掃","テーブル・椅子の準備","中央テーブル・丸椅子の設置","灰皿・VIPメニューの設置","VIP用布おしぼりの準備"]],
+["⑤ トイレ準備",["トイレットペーパーの補充","ゴミ袋の設置","トイレのスイッチ動作確認"]],
+["⑥ レジ金チェック",["レジ金15万円の確認"]],
+["⑦ 備品の補充・在庫管理",["ペーパータオル","ゴム手袋","紙おしぼり","ストロー","ショットカップ","ガムテープ","ゴミ袋","ボールペン","メモ帳","修正テープ","アルコール","洗剤","ハイター","手洗い用ソープ","レジロール","カードロール"]],
+["⑧ 伝票・領収書管理",["伝票","A領収書","B領収書","55伝票"]]
+];
+const closeData = ["BAR締め","アイス洗浄","ビール洗浄","床清掃","ストック補充","備品整理","おしぼり片付け","フロアゴミ箱","テーブル整頓","瓶片付け","発注","最終来客数の集計（男性・女性別）"].map((x,i)=>[`${String(i+1).padStart(2,"0")}｜${x}`, i===11?["男性来客数の集計","女性来客数の集計","合計人数の確認"]:["詳細チェック項目は今後追加"]]);
+function renderGroups(target,data,prefix){
+ const el=document.getElementById(target); el.innerHTML="";
+ data.forEach((g,i)=>{
+  const box=document.createElement("div");box.className="group";
+  const head=document.createElement("button");head.className="grouphead";head.type="button";head.innerHTML=`<span>${g[0]}</span><span>＋</span>`;
+  const body=document.createElement("div");body.className="groupbody";
+  g[1].forEach((item,j)=>{
+   const row=document.createElement("label");row.className="row";
+   const cb=document.createElement("input");cb.type="checkbox";cb.dataset.key=`${prefix}-${i}-${j}`;
+   cb.addEventListener("change",updateProgress);
+   const span=document.createElement("span");span.textContent=item;
+   row.append(cb,span);body.append(row);
+  });
+  head.addEventListener("click",()=>{box.classList.toggle("open");head.lastElementChild.textContent=box.classList.contains("open")?"−":"＋"});
+  box.append(head,body);el.append(box);
+ });
+}
+renderGroups("open-groups",openData,"o");renderGroups("close-groups",closeData,"c");
+const staff=["BAR","フロア","エントランス","外販","フライヤー"];
+document.getElementById("staff-fields").innerHTML=staff.map((s,i)=>`<label class="field">${s}（名）<input type="number" min="0" value="0" id="staff-${i}"></label>`).join("");
+function updateProgress(){
+ for(const [section,prefix] of [["open","o"],["close","c"]]){
+  const boxes=[...document.querySelectorAll(`#${section}-groups input[type=checkbox]`)];
+  const done=boxes.filter(x=>x.checked).length;
+  document.getElementById(`${section}-progress`).textContent=`${done} / ${boxes.length} 完了`;
+ }
+}
+function num(id){return Math.max(0,Number(document.getElementById(id).value)||0)}
+function guestText(m,w){let approx=m>=30||w>=30;return `${approx?"約":""}男性 ${m}名・${approx?"約":""}女性 ${w}名・合計 ${approx?"約":""}${m+w}名`}
+function updateTotals(){
+ let m=num("men"),w=num("women");document.getElementById("guest-total").textContent="店内"+guestText(m,w);
+ m=num("final-men");w=num("final-women");document.getElementById("final-total").textContent=`合計：${m+w}名`;
+}
+["men","women","final-men","final-women"].forEach(id=>document.getElementById(id).addEventListener("input",updateTotals));updateTotals();
+let history=[];
+function getHourRecord(){
+ let time=document.getElementById("hour-time").value||"--:--";
+ let positions=staff.map((s,i)=>`${s} ${num("staff-"+i)}名`).join(" / ");
+ let bc=num("break-count"),bs=document.getElementById("break-start").value,be=document.getElementById("break-end").value;
+ let m=num("men"),w=num("women"),v=num("vip");
+ let note=document.getElementById("hour-note").value.trim();
+ return {time,positions,break:`休憩スタッフ ${bc}名${bc?`（${bs}〜${be}）`:""}`,guests:guestText(m,w),vip:v,note};
+}
+function recordText(r){return `【営業中 ${r.time} の記録】\n${r.positions}\n${r.break}\n店内：${r.guests}\nVIP：${r.vip}件\n備考：${r.note||"なし"}`}
+document.getElementById("save-hour").addEventListener("click",()=>{
+ let r=getHourRecord();history.push(r);renderHistory();document.getElementById("hour-note").value="";
+});
+function renderHistory(){
+ const el=document.getElementById("hour-history");el.innerHTML="";
+ history.forEach((r)=>{
+  const card=document.createElement("div");card.className="hours";
+  const title=document.createElement("strong");title.textContent=`${r.time} の記録`;
+  const details=document.createElement("p");details.className="muted";
+  details.innerHTML=`${r.positions}<br>${r.break}<br>店内：${r.guests}<br>VIP：${r.vip}件<br>備考：`;
+  const note=document.createElement("span");note.textContent=r.note||"なし";details.append(note);
+  const btn=document.createElement("button");btn.className="secondary";btn.textContent="この時間の記録をLINEで共有";
+  btn.addEventListener("click",()=>share(recordText(r)));
+  card.append(title,details,btn);el.append(card);
+ });
+}
+document.getElementById("share-hour").addEventListener("click",()=>share(recordText(getHourRecord())));
+function checkedSummary(section,title){
+ const groups=[...document.querySelectorAll(`#${section}-groups .group`)];
+ return groups.map(g=>{let name=g.querySelector(".grouphead span").textContent;let items=[...g.querySelectorAll(".row")].map(r=>`${r.querySelector("input").checked?"☑":"□"} ${r.querySelector("span").textContent}`).join("\n");return `【${name}】\n${items}`}).join("\n\n");
+}
+function share(text){const url="https://line.me/R/msg/text/?"+encodeURIComponent(text);window.open(url,"_blank")}
+document.getElementById("share-all").addEventListener("click",()=>{
+ let text="【NEW PLANET 業務報告】\n\n【OPEN作業】\n"+checkedSummary("open")+"\n備考："+document.getElementById("open-note").value+
+ "\n\n【営業中】\n"+history.map(recordText).join("\n\n")+"\n備考："+document.getElementById("during-note").value+
+ "\n\n【締め作業】\n"+checkedSummary("close")+
+ `\n\n【最終来客数】\n男性 ${num("final-men")}名／女性 ${num("final-women")}名／合計 ${num("final-men")+num("final-women")}名\n備考：`+document.getElementById("close-note").value;
+ share(text);
+});
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{
+ document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));
+ document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id===b.dataset.tab));
+}));
+document.getElementById("reset").addEventListener("click",()=>{
+ if(!confirm("入力内容をリセットしますか？"))return;
+ document.querySelectorAll('input[type=checkbox]').forEach(x=>x.checked=false);
+ document.querySelectorAll('input[type=number]').forEach(x=>x.value=0);
+ document.querySelectorAll('textarea').forEach(x=>x.value="");
+ history=[];renderHistory();updateProgress();updateTotals();
+});
+updateProgress();
+</script>
+</body>
+</html>
