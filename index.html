@@ -23,6 +23,9 @@ button,.tab{font:inherit;cursor:pointer}.tab{border:1px solid #d6dce5;background
 .progress-panel{background:#fff;border:1px solid #e0e5ec;border-radius:14px;padding:14px;margin:12px 0}
 .progress-row{border-top:1px solid #edf0f4;padding:12px 0;display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center}
 .progress-row .reason,.progress-row .next{grid-column:1/-1}
+.progress-summary{background:#eef4ff;border:1px solid #c7d7fe;border-radius:10px;padding:12px;margin:12px 0;font-weight:800}
+.progress-summary.complete{background:#f0fdf4;border-color:#86efac;color:#166534}
+.progress-summary.incomplete{background:#fef2f2;border-color:#fca5a5;color:#991b1b}
 .progress-row label{font-size:13px;color:#475569}
 .progress-row input,.progress-row select{width:100%;font:inherit;border:1px solid #cbd5e1;border-radius:9px;padding:9px;background:#fff}
 .progress-row .hidden{display:none!important}
@@ -60,6 +63,7 @@ button.secondary{background:white;border:1px solid #cbd5e1;border-radius:10px;pa
  <strong>OPEN作業｜時間ごとの進捗記録</strong>
  <p class="muted">時間ごとに各部門の進捗を記録できます。完了・未完了・対象外から選択してください。</p>
  <label class="field">報告時間<input id="open-check-time" type="time" value="20:00"></label>
+ <div id="open-progress-overall" class="progress-summary incomplete">全体状況：未完了（確認待ち）</div>
  <div id="open-progress-rows"></div>
  <div class="actions"><button class="secondary" id="save-open-progress">この時間の進捗を記録</button></div>
  <div id="open-progress-history"></div>
@@ -121,7 +125,7 @@ button.secondary{background:white;border:1px solid #cbd5e1;border-radius:10px;pa
 </main>
 <script>
 const openData = [
-["① 納品物の配置・整理",["お酒・シャンパン・お茶を定位置に配置","余分な在庫をBAR裏に片付け","周辺の整理整頓"]],
+["① お酒・備品等の納品",["お酒・シャンパン・お茶を定位置に配置","BAR裏のストック整理整頓","周辺の整理整頓"]],
 ["② エントランス準備",["両替用現金の準備","リストバンドの準備","ドリンクチケットの準備","必要備品の設置"]],
 ["③ BAR準備",["BARマットの設置","コップの準備","お酒・リキュールの準備","氷の準備","生ビールの提供準備","青い瓶回収箱を2個用意"]],
 ["④ フロア・VIP席準備",["テーブルの汚れ確認・清掃","テーブル・椅子の準備","中央テーブル・丸椅子の設置","灰皿・VIPメニューの設置","VIP用布おしぼりの準備"]],
@@ -220,13 +224,19 @@ function checkedSummary(section){
   return out;
  }).join("\n");
 }
+let shareLock=false;
+let lastShareAt=0;
 async function share(text){
+ const now=Date.now();
+ if(shareLock || now-lastShareAt<3000) return;
+ shareLock=true;lastShareAt=now;
  try{
   if(navigator.share && (!navigator.canShare || navigator.canShare({text}))){await navigator.share({text});return;}
   if(navigator.clipboard && window.isSecureContext){await navigator.clipboard.writeText(text);alert("共有内容をコピーしました。LINEグループに貼り付けてください。");return;}
   const area=document.createElement("textarea");area.value=text;area.style.position="fixed";area.style.opacity="0";document.body.append(area);area.focus();area.select();
   const copied=document.execCommand("copy");area.remove();alert(copied?"共有内容をコピーしました。LINEグループに貼り付けてください。":"共有できませんでした。もう一度お試しください。");
  }catch(e){if(e.name!=="AbortError")alert("共有を開けませんでした。もう一度お試しください。");}
+ finally{setTimeout(()=>{shareLock=false;},1200);}
 }
 document.getElementById("share-close").addEventListener("click",()=>{
  const text="【NEW PLANET 締め作業報告】\n\n"+checkedSummary("close")+
@@ -246,11 +256,22 @@ function renderOpenProgressRows(){
   const next=document.createElement("label");next.className="next";next.textContent="その後の行動";
   const nextInput=document.createElement("input");nextInput.id=`open-next-${i}`;nextInput.placeholder="次に行うこと";
   function toggle(){const show=status.value==="未完了";[reason,reasonInput,next,nextInput].forEach(x=>x.classList.toggle("hidden",!show));persistState();}
-  status.addEventListener("change",toggle);reasonInput.addEventListener("input",persistState);nextInput.addEventListener("input",persistState);
+  status.addEventListener("change",()=>{toggle();updateOpenProgressOverall();});reasonInput.addEventListener("input",persistState);nextInput.addEventListener("input",persistState);
   reason.append(reasonInput);next.append(nextInput);row.append(title,status,reason,next);el.append(row);toggle();
  });
+ updateOpenProgressOverall();
 }
-function progressText(r){return `【OPEN作業 進捗報告｜${r.time}】\n`+r.items.map(x=>`${x.name}：${x.status}${x.status==="未完了"?`\n　理由：${x.reason}\n　その後の行動：${x.next}`:""}`).join("\n");}
+function updateOpenProgressOverall(){
+ const statuses=openData.map((g,i)=>document.getElementById(`open-status-${i}`)?.value||"未確認");
+ const unfinished=statuses.filter(v=>v==="未完了"||v==="未確認").length;
+ const na=statuses.filter(v=>v==="対象外").length;
+ const done=statuses.filter(v=>v==="完了").length;
+ const el=document.getElementById("open-progress-overall");
+ const complete=unfinished===0;
+ el.classList.toggle("complete",complete);el.classList.toggle("incomplete",!complete);
+ el.textContent=complete?`全体状況：✅ 完了（完了 ${done}項目・対象外 ${na}項目）`:`全体状況：❌ 未完了（未完了 ${statuses.filter(v=>v==="未完了").length}項目・未確認 ${statuses.filter(v=>v==="未確認").length}項目・対象外 ${na}項目）`;
+}
+function progressText(r){return `【OPEN作業 進捗報告｜${r.time}】\n全体状況：${r.overall|| (r.items.every(x=>x.status==="完了"||x.status==="対象外")?"完了":"未完了")}\n`+r.items.map(x=>`${x.name}：${x.status}${x.status==="未完了"?`\n　理由：${x.reason}\n　その後の行動：${x.next}`:""}`).join("\n");}
 function renderOpenProgressHistory(){
  const el=document.getElementById("open-progress-history");el.innerHTML="";
  openProgressHistory.forEach(r=>{const card=document.createElement("div");card.className="hours";const p=document.createElement("p");p.textContent=`${r.time} の進捗記録`;const b=document.createElement("button");b.className="secondary";b.textContent="この進捗をLINEで共有";b.addEventListener("click",()=>share(progressText(r)));card.append(p,b);el.append(card);});
@@ -258,7 +279,8 @@ function renderOpenProgressHistory(){
 document.getElementById("save-open-progress").addEventListener("click",()=>{
  const items=openData.map((g,i)=>({name:g[0],status:document.getElementById(`open-status-${i}`).value,reason:document.getElementById(`open-reason-${i}`).value.trim(),next:document.getElementById(`open-next-${i}`).value.trim()}));
  if(items.some(x=>x.status==="未完了"&&(!x.reason||!x.next))){alert("未完了の項目は理由とその後の行動を両方入力してください。");return;}
- openProgressHistory.push({time:document.getElementById("open-check-time").value||"--:--",items});renderOpenProgressHistory();persistState();alert("進捗を記録しました。");
+ const overall=items.every(x=>x.status==="完了"||x.status==="対象外")?"完了":"未完了";
+ openProgressHistory.push({time:document.getElementById("open-check-time").value||"--:--",overall,items});renderOpenProgressHistory();persistState();alert("進捗を記録しました。");
 });
 document.getElementById("share-open").addEventListener("click",()=>{
  const progress=openData.map((g,i)=>{const status=document.getElementById(`open-status-${i}`).value;const reason=document.getElementById(`open-reason-${i}`).value.trim();const next=document.getElementById(`open-next-${i}`).value.trim();return `${g[0]}：${status}${status==="未完了"?`\n　理由：${reason||"未入力"}\n　その後の行動：${next||"未入力"}`:""}`;}).join("\n");
@@ -275,7 +297,7 @@ document.getElementById("reset").addEventListener("click",()=>{
  document.querySelectorAll("select").forEach(x=>{if(x.classList.contains("task-status"))paintStatus(x);x.value="未確認";});
  document.querySelectorAll('input[type=number]').forEach(x=>x.value=0);
  document.querySelectorAll('textarea').forEach(x=>x.value="");
- history=[];openProgressHistory.length=0;renderHistory();renderOpenProgressHistory();updateProgress();updateTotals();localStorage.removeItem(STORAGE_KEY);
+ history=[];openProgressHistory.length=0;renderHistory();renderOpenProgressHistory();updateProgress();updateOpenProgressOverall();updateTotals();localStorage.removeItem(STORAGE_KEY);
 });
 // 入力内容・チェック状態・時間別履歴をこの端末のブラウザに保存
 const STORAGE_KEY="new-planet-operations-v6";
@@ -301,7 +323,7 @@ function restoreState(){
   });
   history=Array.isArray(saved.history)?saved.history:[];
   if(Array.isArray(saved.openProgressHistory))openProgressHistory.push(...saved.openProgressHistory);
-  renderOpenProgressHistory();renderHistory();updateProgress();updateTotals();
+  renderOpenProgressHistory();renderHistory();updateProgress();updateOpenProgressOverall();updateTotals();
  }catch(e){}
 }
 document.querySelectorAll("input,textarea").forEach(el=>{
@@ -311,6 +333,7 @@ document.querySelectorAll("input,textarea").forEach(el=>{
 renderOpenProgressRows();
 restoreState();
 updateProgress();
+updateOpenProgressOverall();
 </script>
 </body>
 </html>
